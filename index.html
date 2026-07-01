@@ -206,6 +206,71 @@ function importJSON(file){
     saveState();render();alert('Dati importati e sincronizzati!');}catch(err){alert('File JSON non valido');}
   };r.readAsText(file);
 }
+function generateReport(){
+  const d=new Date().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'});
+  const intAttivi=S.interventi.filter(i=>i.stato!=='completato'&&i.stato!=='annullato');
+  const intCompletati=S.interventi.filter(i=>i.stato==='completato');
+  const segAperte=S.segnalazioni.filter(s=>s.stato!=='risolta');
+  const segRisolte=S.segnalazioni.filter(s=>s.stato==='risolta');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>IDNTT HUB - Report ${d}</title>
+  <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;padding:40px;color:#111;max-width:900px;margin:0 auto}
+  h1{font-size:24px;margin-bottom:5px}h2{font-size:18px;margin:30px 0 12px;padding-bottom:8px;border-bottom:2px solid #E5E7EB}h3{font-size:14px;margin:16px 0 8px;color:#6B7280}
+  .sub{font-size:13px;color:#6B7280;margin-bottom:20px}table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px}
+  th{background:#F9FAFB;padding:8px 12px;text-align:left;font-size:11px;font-weight:700;color:#6B7280;text-transform:uppercase;border-bottom:2px solid #E5E7EB}
+  td{padding:8px 12px;border-bottom:1px solid #F3F4F6;vertical-align:top}
+  .badge{padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;display:inline-block}
+  .pri{font-size:10px;font-weight:700}.footer{margin-top:40px;padding-top:16px;border-top:1px solid #E5E7EB;font-size:11px;color:#9CA3AF}
+  @media print{body{padding:20px}}</style></head><body>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div><h1>🏢 IDNTT HUB — Facility Report</h1><div class="sub">Generato il ${d}</div></div>
+    <button onclick="window.print()" style="padding:8px 16px;background:#00A896;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px">🖨️ Stampa / Salva PDF</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px">
+    <div style="padding:12px;background:#E0F2FE;border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:#0EA5E9">${S.interventi.filter(i=>i.stato==='in_corso').length}</div><div style="font-size:11px;color:#6B7280">In corso</div></div>
+    <div style="padding:12px;background:#F3F4F6;border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:#6366F1">${S.interventi.filter(i=>i.stato==='pianificato').length}</div><div style="font-size:11px;color:#6B7280">Pianificati</div></div>
+    <div style="padding:12px;background:#D1FAE5;border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:#10B981">${intCompletati.length}</div><div style="font-size:11px;color:#6B7280">Completati</div></div>
+    <div style="padding:12px;background:#FEE2E2;border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:#EF4444">${segAperte.length}</div><div style="font-size:11px;color:#6B7280">Segnalazioni aperte</div></div>
+  </div>
+  <h2>🔧 Interventi attivi (${intAttivi.length})</h2>
+  <table><thead><tr><th>Titolo</th><th>Categoria</th><th>Tipo</th><th>Stato</th><th>Priorità</th><th>Data</th><th>Fornitore</th><th>Zona</th><th>Costo</th></tr></thead><tbody>
+  ${intAttivi.map(i=>{const cat=gc(i.categoria),st=gs(i.stato),pr=gp(i.priorita);return `<tr><td><strong>${esc(i.titolo)}</strong>${i.descrizione?'<br><span style="color:#6B7280;font-size:12px">'+esc(i.descrizione).slice(0,100)+(i.descrizione.length>100?'…':'')+'</span>':''}</td><td>${cat.e} ${esc(cat.l)}</td><td>${esc(i.tipo_intervento||'—')}</td><td><span class="badge" style="background:${st.bg};color:${st.c}">${st.l}</span></td><td><span class="pri" style="color:${pr.c}">${pr.l}</span></td><td>${fdate(i.data_inizio)}</td><td>${esc(i.fornitore||'—')}</td><td>${esc(i.zona||'—')}</td><td>${i.costo?'€'+esc(i.costo):'—'}</td></tr>`;}).join('')}
+  </tbody></table>
+  <h2>⚠️ Segnalazioni aperte (${segAperte.length})</h2>
+  <table><thead><tr><th>Titolo</th><th>Categoria</th><th>Stato</th><th>Priorità</th><th>Data</th><th>Zona</th><th>Descrizione</th></tr></thead><tbody>
+  ${segAperte.map(s=>{const cat=gc(s.categoria),st=gss(s.stato),pr=gp(s.priorita);return `<tr><td><strong>${esc(s.titolo)}</strong></td><td>${cat.e} ${esc(cat.l)}</td><td><span class="badge" style="background:${st.bg};color:${st.c}">${st.l}</span></td><td><span class="pri" style="color:${pr.c}">${pr.l}</span></td><td>${fdate(s.data)}</td><td>${esc(s.zona||'—')}</td><td style="max-width:250px;font-size:12px">${esc((s.descrizione||'').slice(0,150))}${(s.descrizione||'').length>150?'…':''}</td></tr>`;}).join('')}
+  </tbody></table>
+  ${S.appuntamenti.filter(a=>a.stato!=='completato').length>0?`<h2>🤝 Appuntamenti attivi (${S.appuntamenti.filter(a=>a.stato!=='completato').length})</h2>
+  <table><thead><tr><th>Titolo</th><th>Data</th><th>Ora</th><th>Con chi</th><th>Categoria</th><th>Note</th></tr></thead><tbody>
+  ${S.appuntamenti.filter(a=>a.stato!=='completato').map(a=>{const cat=a.categoria?gc(a.categoria):null;return `<tr><td><strong>${esc(a.titolo)}</strong></td><td>${fdate(a.data)}</td><td>${a.ora?ftime(a.ora):'—'}</td><td>${esc(a.con_chi||'—')}</td><td>${cat?cat.e+' '+esc(cat.l):'—'}</td><td style="font-size:12px">${esc(a.note||'—')}</td></tr>`;}).join('')}
+  </tbody></table>`:''} 
+  ${S.eventi.length>0?`<h2>🎉 Eventi (${S.eventi.length})</h2>
+  <table><thead><tr><th>Titolo</th><th>Tipo</th><th>Data</th><th>Orario</th><th>Zona</th><th>Descrizione</th></tr></thead><tbody>
+  ${S.eventi.map(e=>`<tr><td><strong>${esc(e.titolo)}</strong></td><td>${esc(e.tipo||'—')}</td><td>${fdate(e.data_inizio)}${e.data_fine&&e.data_fine!==e.data_inizio?' → '+fdate(e.data_fine):''}</td><td>${e.ora_inizio?ftime(e.ora_inizio)+(e.ora_fine?' → '+ftime(e.ora_fine):''):'—'}</td><td>${esc(e.zona||'—')}</td><td style="font-size:12px">${esc((e.descrizione||'').slice(0,100))}</td></tr>`).join('')}
+  </tbody></table>`:''}
+  ${intCompletati.length>0?`<h2 style="color:#9CA3AF">✅ Interventi completati (${intCompletati.length})</h2>
+  <table><thead><tr><th>Titolo</th><th>Categoria</th><th>Data</th><th>Fornitore</th><th>Costo</th></tr></thead><tbody>
+  ${intCompletati.map(i=>{const cat=gc(i.categoria);return `<tr style="color:#9CA3AF"><td>${esc(i.titolo)}</td><td>${cat.e} ${esc(cat.l)}</td><td>${fdate(i.data_inizio)}</td><td>${esc(i.fornitore||'—')}</td><td>${i.costo?'€'+esc(i.costo):'—'}</td></tr>`;}).join('')}
+  </tbody></table>`:''}
+  <div class="footer">IDNTT HUB Facility Manager — Report generato automaticamente il ${d}</div>
+  </body></html>`;
+  const w=window.open('','_blank');w.document.write(html);w.document.close();
+}
+function sendEmailReport(){
+  const intAttivi=S.interventi.filter(i=>i.stato!=='completato'&&i.stato!=='annullato');
+  const segAperte=S.segnalazioni.filter(s=>s.stato!=='risolta');
+  const appAttivi=S.appuntamenti.filter(a=>a.stato!=='completato');
+  let body='IDNTT HUB - Riepilogo Facility\\n';
+  body+='Data: '+new Date().toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})+'\\n\\n';
+  body+='═══ INTERVENTI ATTIVI ('+intAttivi.length+') ═══\\n';
+  intAttivi.forEach(i=>{const cat=gc(i.categoria);body+=`• ${i.titolo} [${gs(i.stato).l}] - ${cat.l} - ${fdate(i.data_inizio)}${i.fornitore?' - '+i.fornitore:''}\\n`;});
+  body+='\\n═══ SEGNALAZIONI APERTE ('+segAperte.length+') ═══\\n';
+  segAperte.forEach(s=>{const cat=gc(s.categoria);body+=`• ${s.titolo} [${gss(s.stato).l}] - ${cat.l} - ${fdate(s.data)}\\n`;});
+  if(appAttivi.length>0){body+='\\n═══ APPUNTAMENTI ('+appAttivi.length+') ═══\\n';appAttivi.forEach(a=>{body+=`• ${a.titolo} - ${fdate(a.data)}${a.ora?' ore '+a.ora:''}${a.con_chi?' con '+a.con_chi:''}\\n`;});}
+  if(S.eventi.length>0){body+='\\n═══ EVENTI ═══\\n';S.eventi.forEach(e=>{body+=`• ${e.titolo} - ${fdate(e.data_inizio)}${e.ora_inizio?' ore '+e.ora_inizio:''}\\n`;});}
+  const subj=encodeURIComponent('IDNTT HUB - Report Facility '+new Date().toLocaleDateString('it-IT'));
+  const bodyEnc=encodeURIComponent(body.replace(/\\n/g,'\n'));
+  window.open('mailto:?subject='+subj+'&body='+bodyEnc);
+}
 loadState();
 
 /* After load, sync from cloud if local is empty */
@@ -228,7 +293,7 @@ function render(){
 function renderNav(alerts){
   const tabs=[['dashboard','📊','Dashboard'],['interventi','🔧','Interventi'],['calendario','📅','Calendario'],['appuntamenti','🤝','Appuntamenti'],['fornitori','👥','Fornitori'],['inventario','📦','Inventario'],['procedure','📋','Procedure'],['documenti','📄','Documenti'],['settings','⚙️','Impostazioni']];
   const count=alerts.length;
-  return `<nav><div class="nl"><div style="width:28px;height:28px;border-radius:7px;background:#00A896;display:flex;align-items:center;justify-content:center;font-size:14px">🏢</div><div><div style="color:#fff;font-weight:700;font-size:13px">IDNTT HUB</div><div style="color:#4B5563;font-size:10px">Facility Manager</div></div></div>${tabs.map(([id,i,l])=>`<button class="nb ${S.sec===id?'a':''}" data-s="${id}">${i} ${l}</button>`).join('')}<div style="display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 8px"><button class="nb" id="zoomOut" style="padding:0 6px;font-size:14px;font-weight:700" title="Rimpicciolisci">A-</button><span style="color:#6B7280;font-size:11px;min-width:32px;text-align:center">${S.zoom}%</span><button class="nb" id="zoomIn" style="padding:0 6px;font-size:14px;font-weight:700" title="Ingrandisci">A+</button></div><button class="nb" id="syncBtn" title="Scarica dati dal cloud"><span id="syncBadge">☁️</span></button><button class="nb" id="expBtn" title="Esporta JSON">💾</button><label class="nb" title="Importa JSON" style="cursor:pointer">📂<input type="file" accept=".json" id="impBtn" style="display:none"></label><button class="bell" id="bellBtn">🔔${count>0?`<span class="bell-count">${count}</span>`:''}</button></nav>`;
+  return `<nav><div class="nl"><div style="width:28px;height:28px;border-radius:7px;background:#00A896;display:flex;align-items:center;justify-content:center;font-size:14px">🏢</div><div><div style="color:#fff;font-weight:700;font-size:13px">IDNTT HUB</div><div style="color:#4B5563;font-size:10px">Facility Manager</div></div></div>${tabs.map(([id,i,l])=>`<button class="nb ${S.sec===id?'a':''}" data-s="${id}">${i} ${l}</button>`).join('')}<div style="display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 8px"><button class="nb" id="zoomOut" style="padding:0 6px;font-size:14px;font-weight:700" title="Rimpicciolisci">A-</button><span style="color:#6B7280;font-size:11px;min-width:32px;text-align:center">${S.zoom}%</span><button class="nb" id="zoomIn" style="padding:0 6px;font-size:14px;font-weight:700" title="Ingrandisci">A+</button></div><button class="nb" id="reportBtn" title="Genera Report">📊</button><button class="nb" id="emailBtn" title="Invia via Email">✉️</button><button class="nb" id="syncBtn" title="Scarica dati dal cloud"><span id="syncBadge">☁️</span></button><button class="nb" id="expBtn" title="Esporta JSON">💾</button><label class="nb" title="Importa JSON" style="cursor:pointer">📂<input type="file" accept=".json" id="impBtn" style="display:none"></label><button class="bell" id="bellBtn">🔔${count>0?`<span class="bell-count">${count}</span>`:''}</button></nav>`;
 }
 function renderSec(){
   switch(S.sec){
@@ -245,6 +310,8 @@ function bindAll(){
   const exp=document.getElementById('expBtn');if(exp)exp.onclick=exportJSON;
   const imp=document.getElementById('impBtn');if(imp)imp.onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);};
   const syn=document.getElementById('syncBtn');if(syn)syn.onclick=syncFromCloud;
+  const rpt=document.getElementById('reportBtn');if(rpt)rpt.onclick=generateReport;
+  const eml=document.getElementById('emailBtn');if(eml)eml.onclick=sendEmailReport;
   const zi=document.getElementById('zoomIn');if(zi)zi.onclick=()=>{if(S.zoom<200){S.zoom+=10;render();}};
   const zo=document.getElementById('zoomOut');if(zo)zo.onclick=()=>{if(S.zoom>60){S.zoom-=10;render();}};
   switch(S.sec){
