@@ -145,37 +145,78 @@ function getAlerts(){
   return alerts.sort((a,b)=>(a.data||'').localeCompare(b.data||''));
 }
 
-/* ═══ PERSISTENCE ═══ */
+/* ═══ PERSISTENCE + SUPABASE SYNC ═══ */
 const SAVE_KEY='idntt_hub_data';
+const SUPA_URL='https://qpgntyeqmfywdfpnsimm.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwZ250eWVxbWZ5d2RmcG5zaW1tIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMjY5NTcsImV4cCI6MjA5NzcwMjk1N30.r97ldLpXuaCL1XxG5J4yBppjPivH9GtRRsrnZ6WxnOg';
+const SUPA_HEADERS={'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
+let syncStatus='idle'; // idle, syncing, ok, error
+
+function getStateData(){
+  return{cats:S.cats,interventi:S.interventi,segnalazioni:S.segnalazioni,appuntamenti:S.appuntamenti,fornitori:S.fornitori,inventario:S.inventario,procedure:S.procedure,documenti:S.documenti,eventi:S.eventi,alertRules:S.alertRules,promemoria:S.promemoria,zoom:S.zoom};
+}
+function applyStateData(d){
+  if(d.cats)S.cats=d.cats;if(d.interventi)S.interventi=d.interventi;if(d.segnalazioni)S.segnalazioni=d.segnalazioni;
+  if(d.appuntamenti)S.appuntamenti=d.appuntamenti;if(d.fornitori)S.fornitori=d.fornitori;if(d.inventario)S.inventario=d.inventario;
+  if(d.procedure)S.procedure=d.procedure;if(d.documenti)S.documenti=d.documenti;if(d.eventi)S.eventi=d.eventi;
+  if(d.alertRules)S.alertRules=d.alertRules;if(d.promemoria)S.promemoria=d.promemoria;if(d.zoom)S.zoom=d.zoom;
+}
 function saveState(){
-  try{const d={cats:S.cats,interventi:S.interventi,segnalazioni:S.segnalazioni,appuntamenti:S.appuntamenti,fornitori:S.fornitori,inventario:S.inventario,procedure:S.procedure,documenti:S.documenti,eventi:S.eventi,alertRules:S.alertRules,promemoria:S.promemoria,zoom:S.zoom};localStorage.setItem(SAVE_KEY,JSON.stringify(d));}catch(e){}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(getStateData()));}catch(e){}
+  syncToCloud();
 }
 function loadState(){
-  try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const d=JSON.parse(raw);
-  if(d.cats)S.cats=d.cats;if(d.interventi)S.interventi=d.interventi;if(d.segnalazioni)S.segnalazioni=d.segnalazioni;
-  if(d.appuntamenti)S.appuntamenti=d.appuntamenti;
-  if(d.fornitori)S.fornitori=d.fornitori;if(d.inventario)S.inventario=d.inventario;if(d.procedure)S.procedure=d.procedure;
-  if(d.documenti)S.documenti=d.documenti;if(d.eventi)S.eventi=d.eventi;if(d.alertRules)S.alertRules=d.alertRules;
-  if(d.promemoria)S.promemoria=d.promemoria;if(d.zoom)S.zoom=d.zoom;}catch(e){}
+  try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;applyStateData(JSON.parse(raw));}catch(e){}
+}
+async function syncToCloud(){
+  try{
+    syncStatus='syncing';updateSyncBadge();
+    const res=await fetch(SUPA_URL+'/rest/v1/hub_state?id=eq.1',{method:'PATCH',headers:{...SUPA_HEADERS,'Prefer':'return=representation'},body:JSON.stringify({data:getStateData(),updated_at:new Date().toISOString()})});
+    syncStatus=res.ok?'ok':'error';
+  }catch(e){syncStatus='error';}
+  updateSyncBadge();
+}
+async function syncFromCloud(){
+  try{
+    syncStatus='syncing';updateSyncBadge();
+    const res=await fetch(SUPA_URL+'/rest/v1/hub_state?id=eq.1&select=data,updated_at',{headers:SUPA_HEADERS});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const rows=await res.json();
+    if(rows.length>0&&rows[0].data&&Object.keys(rows[0].data).length>0){
+      applyStateData(rows[0].data);
+      localStorage.setItem(SAVE_KEY,JSON.stringify(getStateData()));
+      syncStatus='ok';render();
+    }else{syncStatus='ok';updateSyncBadge();}
+  }catch(e){syncStatus='error';updateSyncBadge();}
+}
+function updateSyncBadge(){
+  const el=document.getElementById('syncBadge');if(!el)return;
+  const icons={idle:'☁️',syncing:'🔄',ok:'✅',error:'❌'};
+  const tips={idle:'Cloud sync',syncing:'Sincronizzazione...',ok:'Sincronizzato',error:'Errore sync'};
+  el.textContent=icons[syncStatus]||'☁️';el.title=tips[syncStatus]||'';
 }
 function exportJSON(){
-  const d={cats:S.cats,interventi:S.interventi,segnalazioni:S.segnalazioni,appuntamenti:S.appuntamenti,fornitori:S.fornitori,inventario:S.inventario,procedure:S.procedure,documenti:S.documenti,eventi:S.eventi,alertRules:S.alertRules,promemoria:S.promemoria};
-  const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify(getStateData(),null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='idntt_hub_backup_'+TODAY.replace(/-/g,'')+'.json';a.click();
 }
 function importJSON(file){
   const r=new FileReader();r.onload=e=>{
-    try{const d=JSON.parse(e.target.result);
-    if(d.cats)S.cats=d.cats;if(d.interventi)S.interventi=d.interventi;if(d.segnalazioni)S.segnalazioni=d.segnalazioni;
-    if(d.appuntamenti)S.appuntamenti=d.appuntamenti;
-    if(d.fornitori)S.fornitori=d.fornitori;if(d.inventario)S.inventario=d.inventario;if(d.procedure)S.procedure=d.procedure;
-    if(d.documenti)S.documenti=d.documenti;if(d.eventi)S.eventi=d.eventi;if(d.alertRules)S.alertRules=d.alertRules;
-    if(d.promemoria)S.promemoria=d.promemoria;
-    saveState();render();alert('Dati importati con successo!');}catch(err){alert('File JSON non valido');}
+    try{applyStateData(JSON.parse(e.target.result));
+    saveState();render();alert('Dati importati e sincronizzati!');}catch(err){alert('File JSON non valido');}
   };r.readAsText(file);
 }
 loadState();
+
+/* After load, sync from cloud if local is empty */
+async function initSync(){
+  if(S.interventi.length===0&&S.segnalazioni.length===0&&S.appuntamenti.length===0&&S.eventi.length===0){
+    await syncFromCloud();
+  } else {
+    syncToCloud();
+  }
+}
+setTimeout(initSync,500);
 
 /* ═══ RENDER ENGINE ═══ */
 function render(){
@@ -187,7 +228,7 @@ function render(){
 function renderNav(alerts){
   const tabs=[['dashboard','📊','Dashboard'],['interventi','🔧','Interventi'],['calendario','📅','Calendario'],['appuntamenti','🤝','Appuntamenti'],['fornitori','👥','Fornitori'],['inventario','📦','Inventario'],['procedure','📋','Procedure'],['documenti','📄','Documenti'],['settings','⚙️','Impostazioni']];
   const count=alerts.length;
-  return `<nav><div class="nl"><div style="width:28px;height:28px;border-radius:7px;background:#00A896;display:flex;align-items:center;justify-content:center;font-size:14px">🏢</div><div><div style="color:#fff;font-weight:700;font-size:13px">IDNTT HUB</div><div style="color:#4B5563;font-size:10px">Facility Manager</div></div></div>${tabs.map(([id,i,l])=>`<button class="nb ${S.sec===id?'a':''}" data-s="${id}">${i} ${l}</button>`).join('')}<div style="display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 8px"><button class="nb" id="zoomOut" style="padding:0 6px;font-size:14px;font-weight:700" title="Rimpicciolisci">A-</button><span style="color:#6B7280;font-size:11px;min-width:32px;text-align:center">${S.zoom}%</span><button class="nb" id="zoomIn" style="padding:0 6px;font-size:14px;font-weight:700" title="Ingrandisci">A+</button></div><button class="nb" id="expBtn" title="Esporta JSON">💾</button><label class="nb" title="Importa JSON" style="cursor:pointer">📂<input type="file" accept=".json" id="impBtn" style="display:none"></label><button class="bell" id="bellBtn">🔔${count>0?`<span class="bell-count">${count}</span>`:''}</button></nav>`;
+  return `<nav><div class="nl"><div style="width:28px;height:28px;border-radius:7px;background:#00A896;display:flex;align-items:center;justify-content:center;font-size:14px">🏢</div><div><div style="color:#fff;font-weight:700;font-size:13px">IDNTT HUB</div><div style="color:#4B5563;font-size:10px">Facility Manager</div></div></div>${tabs.map(([id,i,l])=>`<button class="nb ${S.sec===id?'a':''}" data-s="${id}">${i} ${l}</button>`).join('')}<div style="display:flex;align-items:center;gap:2px;margin-left:auto;padding:0 8px"><button class="nb" id="zoomOut" style="padding:0 6px;font-size:14px;font-weight:700" title="Rimpicciolisci">A-</button><span style="color:#6B7280;font-size:11px;min-width:32px;text-align:center">${S.zoom}%</span><button class="nb" id="zoomIn" style="padding:0 6px;font-size:14px;font-weight:700" title="Ingrandisci">A+</button></div><button class="nb" id="syncBtn" title="Scarica dati dal cloud"><span id="syncBadge">☁️</span></button><button class="nb" id="expBtn" title="Esporta JSON">💾</button><label class="nb" title="Importa JSON" style="cursor:pointer">📂<input type="file" accept=".json" id="impBtn" style="display:none"></label><button class="bell" id="bellBtn">🔔${count>0?`<span class="bell-count">${count}</span>`:''}</button></nav>`;
 }
 function renderSec(){
   switch(S.sec){
@@ -203,6 +244,7 @@ function bindAll(){
   const bell=document.getElementById('bellBtn');if(bell)bell.onclick=()=>{S.showAlerts=!S.showAlerts;render();};
   const exp=document.getElementById('expBtn');if(exp)exp.onclick=exportJSON;
   const imp=document.getElementById('impBtn');if(imp)imp.onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);};
+  const syn=document.getElementById('syncBtn');if(syn)syn.onclick=syncFromCloud;
   const zi=document.getElementById('zoomIn');if(zi)zi.onclick=()=>{if(S.zoom<200){S.zoom+=10;render();}};
   const zo=document.getElementById('zoomOut');if(zo)zo.onclick=()=>{if(S.zoom>60){S.zoom-=10;render();}};
   switch(S.sec){
@@ -292,10 +334,15 @@ function rDash(){
   const evCard=`<button class="cb" data-catgo="_eventi" style="border-top:3px solid #EC4899"><div class="ce">🎉</div><div class="cc" style="color:#EC4899">${evCount}</div><div class="cn">Eventi</div>${evNext>0?`<div style="font-size:9px;color:#EC4899;font-weight:700">${evNext} prossimi</div>`:''}</button>`;
   // Cat cards with drag & drop
   const catCards=S.cats.map((cat,idx)=>{
-    const ci=I.filter(i=>i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id))).length;
-    const cs=SG.filter(s=>s.categoria===cat.id&&s.stato==='aperta').length;
+    const ci=I.filter(i=>(i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id)))&&i.stato!=='completato'&&i.stato!=='annullato').length;
+    const cs=SG.filter(s=>(s.categoria===cat.id||(s.cat_link&&s.cat_link.includes(cat.id)))&&s.stato!=='risolta').length;
+    const ciCorso=I.filter(i=>(i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id)))&&i.stato==='in_corso').length;
     return `<div class="cb" draggable="true" data-catgo="${cat.id}" data-idx="${idx}" style="border-top:3px solid ${cat.c};cursor:grab;position:relative">
-      <div class="ce">${cat.e}</div><div class="cc" style="color:${cat.c}">${ci+cs}</div><div class="cn">${esc(cat.l)}</div>${cs>0?`<div style="font-size:10px;color:#EF4444;font-weight:700">⚠️ ${cs}</div>`:''}
+      <div class="ce">${cat.e}</div><div class="cc" style="color:${cat.c}">${ci+cs}</div><div class="cn">${esc(cat.l)}</div>
+      <div style="display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;justify-content:center">
+        ${ciCorso>0?`<span style="font-size:10px;color:#0EA5E9;font-weight:700">🔧${ciCorso}</span>`:''}
+        ${cs>0?`<span style="font-size:10px;color:#EF4444;font-weight:700">⚠️${cs}</span>`:''}
+      </div>
       <button class="bi" data-edc="${cat.id}" style="position:absolute;top:4px;right:4px;font-size:12px;padding:3px" title="Modifica">✏️</button>
       <button class="bi d" data-delc="${cat.id}" style="position:absolute;top:4px;left:4px;font-size:12px;padding:3px" title="Elimina">✕</button>
     </div>`;
