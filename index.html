@@ -237,7 +237,7 @@ function loadState(){
 async function syncToCloud(){
   try{
     syncStatus='syncing';updateSyncBadge();
-    const res=await fetch(SUPA_URL+'/rest/v1/hub_state?id=eq.1',{method:'PATCH',headers:{...getAuthHeaders(),'Prefer':'return=representation'},body:JSON.stringify({data:getStateData(),updated_at:new Date().toISOString()})});
+    const res=await fetch(SUPA_URL+'/rest/v1/rpc/update_hub_state',{method:'POST',headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({new_data:getStateData()})});
     syncStatus=res.ok?'ok':'error';
   }catch(e){syncStatus='error';}
   updateSyncBadge();
@@ -453,44 +453,94 @@ function openAlertSettings(){
 
 /* ═══ DASHBOARD ═══ */
 function rDash(){
-  const I=S.interventi,SG=S.segnalazioni,EV=S.eventi,p7=dOff(7);
-  const sa=I.filter(i=>i.stato==='in_corso').length+SG.filter(s=>s.stato==='in_gestione').length;
-  const sp=I.filter(i=>i.stato==='pianificato').length;
-  const sc=I.filter(i=>i.stato==='completato').length+SG.filter(s=>s.stato==='risolta').length;
-  const sk=SG.filter(s=>s.stato==='aperta').length;
-  const pI=I.filter(i=>i.data_inizio>=TODAY&&i.data_inizio<=p7&&i.stato!=='completato'&&i.stato!=='annullato').sort((a,b)=>a.data_inizio.localeCompare(b.data_inizio)).slice(0,5);
+  const I=S.interventi,SG=S.segnalazioni,EV=S.eventi,AP=S.appuntamenti;
+  const iCorso=I.filter(i=>i.stato==='in_corso');
+  const iPian=I.filter(i=>i.stato==='pianificato');
+  const iComp=I.filter(i=>i.stato==='completato');
+  const sAperte=SG.filter(s=>s.stato==='aperta');
+  const sGest=SG.filter(s=>s.stato==='in_gestione');
+  const sRisolte=SG.filter(s=>s.stato==='risolta');
+  const appOggi=AP.filter(a=>a.data===TODAY&&a.stato!=='completato');
   const ds=new Date().toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   // EVENTI card
   const evCount=EV.length;const evNext=EV.filter(e=>e.data_inizio>=TODAY).length;
-  const evCard=`<button class="cb" data-catgo="_eventi" style="border-top:3px solid #EC4899"><div class="ce">🎉</div><div class="cc" style="color:#EC4899">${evCount}</div><div class="cn">Eventi</div>${evNext>0?`<div style="font-size:9px;color:#EC4899;font-weight:700">${evNext} prossimi</div>`:''}</button>`;
-  // Cat cards with drag & drop
+  const evCard=`<button class="cb" data-catgo="_eventi" style="border-top:3px solid #EC4899"><div class="ce">🎉</div><div class="cc" style="color:#EC4899">${evCount}</div><div class="cn">Eventi</div>${evNext>0?`<div style="font-size:10px;color:#EC4899;font-weight:700">${evNext} prossimi</div>`:''}</button>`;
+  // Cat cards
   const catCards=S.cats.map((cat,idx)=>{
     const ci=I.filter(i=>(i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id)))&&i.stato!=='completato'&&i.stato!=='annullato').length;
     const cs=SG.filter(s=>(s.categoria===cat.id||(s.cat_link&&s.cat_link.includes(cat.id)))&&s.stato!=='risolta').length;
     const ciCorso=I.filter(i=>(i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id)))&&i.stato==='in_corso').length;
+    const ciPian=I.filter(i=>(i.categoria===cat.id||(i.cat_link&&i.cat_link.includes(cat.id)))&&i.stato==='pianificato').length;
+    const ciAltro=ci-ciCorso-ciPian;
     return `<div class="cb" draggable="true" data-catgo="${cat.id}" data-idx="${idx}" style="border-top:3px solid ${cat.c};cursor:grab;position:relative">
       <div class="ce">${cat.e}</div><div class="cc" style="color:${cat.c}">${ci+cs}</div><div class="cn">${esc(cat.l)}</div>
-      <div style="display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;justify-content:center">
-        ${ciCorso>0?`<span style="font-size:10px;color:#0EA5E9;font-weight:700">🔧${ciCorso}</span>`:''}
-        ${cs>0?`<span style="font-size:10px;color:#EF4444;font-weight:700">⚠️${cs}</span>`:''}
+      <div style="display:flex;gap:5px;margin-top:3px;flex-wrap:wrap;justify-content:center">
+        ${ciCorso>0?`<span style="font-size:10px;color:#0EA5E9;font-weight:700" title="In corso">🔧${ciCorso}</span>`:''}
+        ${ciPian>0?`<span style="font-size:10px;color:#6366F1;font-weight:700" title="Pianificati">📋${ciPian}</span>`:''}
+        ${ciAltro>0?`<span style="font-size:10px;color:#F59E0B;font-weight:700" title="Sospesi/altro">⏸️${ciAltro}</span>`:''}
+        ${cs>0?`<span style="font-size:10px;color:#EF4444;font-weight:700" title="Segnalazioni">⚠️${cs}</span>`:''}
       </div>
       <button class="bi" data-edc="${cat.id}" style="position:absolute;top:4px;right:4px;font-size:12px;padding:3px" title="Modifica">✏️</button>
       <button class="bi d" data-delc="${cat.id}" style="position:absolute;top:4px;left:4px;font-size:12px;padding:3px" title="Elimina">✕</button>
     </div>`;
   }).join('');
+  // Interventi attivi
+  const intAttivi=[...iCorso,...iPian].sort((a,b)=>(a.data_inizio||'').localeCompare(b.data_inizio||'')).slice(0,8);
+  // Segnalazioni attive
+  const segAttive=[...sAperte,...sGest].sort((a,b)=>{const pOrd={urgente:0,alta:1,media:2,bassa:3};return (pOrd[a.priorita]||4)-(pOrd[b.priorita]||4);});
   return `<div class="ph"><div><h1>Dashboard</h1><div class="sub">${ds}</div></div></div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
-    ${[['In corso',sa,'#0EA5E9','in_corso'],['Pianificati',sp,'#6366F1','pianificati'],['Completati',sc,'#10B981','completati'],['Segnalazioni aperte',sk,'#EF4444','seg_aperte']].map(([l,v,c,f])=>`<div class="sc" data-stat="${f}" style="border-left-color:${c};cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'"><div style="font-size:26px;font-weight:700;color:${c}">${v}</div><div style="font-size:12px;color:#6B7280;margin-top:3px">${l}</div></div>`).join('')}
+    <div class="sc" data-stat="in_corso" style="border-left-color:#0EA5E9;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:28px;font-weight:700;color:#0EA5E9">${iCorso.length}</div>
+      <div style="font-size:13px;color:#6B7280;margin-top:3px">🔧 In corso</div>
+      ${sGest.length>0?`<div style="font-size:11px;color:#F59E0B;margin-top:4px;font-weight:600">+ ${sGest.length} segn. in gestione</div>`:''}
+    </div>
+    <div class="sc" data-stat="pianificati" style="border-left-color:#6366F1;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:28px;font-weight:700;color:#6366F1">${iPian.length}</div>
+      <div style="font-size:13px;color:#6B7280;margin-top:3px">📋 Pianificati</div>
+    </div>
+    <div class="sc" data-stat="seg_aperte" style="border-left-color:#EF4444;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:28px;font-weight:700;color:#EF4444">${sAperte.length+sGest.length}</div>
+      <div style="font-size:13px;color:#6B7280;margin-top:3px">⚠️ Segnalazioni attive</div>
+      ${sAperte.length>0?`<div style="font-size:11px;color:#EF4444;margin-top:4px;font-weight:600">${sAperte.length} aperte · ${sGest.length} in gestione</div>`:''}
+    </div>
+    <div class="sc" data-stat="completati" style="border-left-color:#10B981;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+      <div style="font-size:28px;font-weight:700;color:#10B981">${iComp.length+sRisolte.length}</div>
+      <div style="font-size:13px;color:#6B7280;margin-top:3px">✅ Completati</div>
+    </div>
   </div>
+
+  ${appOggi.length>0?`<div class="card" style="margin-bottom:14px;border-left:4px solid #14B8A6"><div class="lbl" style="margin-bottom:10px">🤝 APPUNTAMENTI DI OGGI (${appOggi.length})</div>${appOggi.map(a=>{const cat=a.categoria?gc(a.categoria):null;return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6"><span style="font-size:16px">🤝</span><div style="flex:1"><div style="font-size:14px;font-weight:600">${esc(a.titolo)}</div><div style="font-size:12px;color:#6B7280">${a.ora?'🕐 '+ftime(a.ora):''}${a.con_chi?' · '+esc(a.con_chi):''}${cat?' · '+cat.e+' '+cat.l:''}</div></div></div>`;}).join('')}</div>`:''}
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px">
+    <div class="card" style="border-top:4px solid #0EA5E9">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="lbl" style="margin:0">🔧 INTERVENTI ATTIVI (${intAttivi.length})</div><div style="font-size:12px;color:#6B7280">${iCorso.length} in corso · ${iPian.length} pianificati</div></div>
+      ${intAttivi.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessun intervento attivo</p>':intAttivi.map(i=>{const cat=gc(i.categoria);return `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6">
+        <div style="width:32px;height:32px;border-radius:8px;background:${cat.c}18;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${cat.e}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:14px;font-weight:600;margin-bottom:3px">${esc(i.titolo)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badge(i.stato)} ${pbadge(i.priorita)} ${i.tipo_intervento?`<span style="font-size:10px;color:#5B21B6;background:#EDE9FE;padding:2px 6px;border-radius:4px">${esc(i.tipo_intervento)}</span>`:''}</div>
+          <div style="font-size:11px;color:#6B7280;margin-top:3px">${fdate(i.data_inizio)}${i.fornitore?' · '+esc(i.fornitore):''}${i.zona?' · '+esc(i.zona):''}</div>
+        </div></div>`;}).join('')}
+    </div>
+    <div class="card" style="border-top:4px solid #EF4444">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="lbl" style="margin:0">⚠️ SEGNALAZIONI ATTIVE (${segAttive.length})</div><div style="font-size:12px;color:#6B7280">${sAperte.length} aperte · ${sGest.length} in gestione</div></div>
+      ${segAttive.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessuna segnalazione attiva</p>':segAttive.map(s=>{const cat=gc(s.categoria);const dd=Math.abs(Math.round((new Date(TODAY+'T00:00:00')-new Date(s.data+'T00:00:00'))/864e5));return `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6">
+        <div style="width:32px;height:32px;border-radius:8px;background:${s.stato==='aperta'?'#FEE2E2':'#FEF3C7'};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">⚠️</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:14px;font-weight:600;margin-bottom:3px">${esc(s.titolo)}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badgeSeg(s.stato)} ${pbadge(s.priorita)} <span style="font-size:10px;color:#6B7280">${dd}gg fa</span></div>
+          <div style="font-size:11px;color:#6B7280;margin-top:3px">${cat.e} ${cat.l}${s.zona?' · '+esc(s.zona):''}</div>
+        </div></div>`;}).join('')}
+    </div>
+  </div>
+
   <div class="card" style="margin-bottom:18px"><div class="lbl" style="margin-bottom:12px">FORNITORI / CATEGORIE</div>
     <div class="cg">
       ${evCard}
       ${catCards}
       <button class="cab" id="addCat"><div style="font-size:22px">＋</div><span style="font-size:10px;font-weight:600">Aggiungi</span></button>
     </div>
-  </div>
-  <div class="card"><div class="lbl" style="margin-bottom:12px">INTERVENTI — PROSSIMI 7 GIORNI</div>
-    ${pI.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessuno programmato</p>':pI.map(i=>{const cat=gc(i.categoria);return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F3F4F6"><span style="font-size:15px;width:22px;text-align:center">${cat.e}</span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.titolo)}</div><div style="font-size:11px;color:#6B7280">${fdate(i.data_inizio)}</div></div>${badge(i.stato)}</div>`;}).join('')}
   </div>`;
 }
 function bDash(){
