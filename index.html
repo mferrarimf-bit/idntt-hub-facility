@@ -510,36 +510,36 @@ function rDash(){
     </div>
   </div>
 
-  ${appOggi.length>0?`<div class="card" style="margin-bottom:14px;border-left:4px solid #14B8A6"><div class="lbl" style="margin-bottom:10px">🤝 APPUNTAMENTI DI OGGI (${appOggi.length})</div>${appOggi.map(a=>{const cat=a.categoria?gc(a.categoria):null;return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6"><span style="font-size:16px">🤝</span><div style="flex:1"><div style="font-size:14px;font-weight:600">${esc(a.titolo)}</div><div style="font-size:12px;color:#6B7280">${a.ora?'🕐 '+ftime(a.ora):''}${a.con_chi?' · '+esc(a.con_chi):''}${cat?' · '+cat.e+' '+cat.l:''}</div></div></div>`;}).join('')}</div>`:''}
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px">
-    <div class="card" style="border-top:4px solid #0EA5E9">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="lbl" style="margin:0">🔧 INTERVENTI ATTIVI (${intAttivi.length})</div><div style="font-size:12px;color:#6B7280">${iCorso.length} in corso · ${iPian.length} pianificati</div></div>
-      ${intAttivi.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessun intervento attivo</p>':intAttivi.map(i=>{const cat=gc(i.categoria);return `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6">
-        <div style="width:32px;height:32px;border-radius:8px;background:${cat.c}18;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">${cat.e}</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:14px;font-weight:600;margin-bottom:3px">${esc(i.titolo)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badge(i.stato)} ${pbadge(i.priorita)} ${i.tipo_intervento?`<span style="font-size:10px;color:#5B21B6;background:#EDE9FE;padding:2px 6px;border-radius:4px">${esc(i.tipo_intervento)}</span>`:''}</div>
-          <div style="font-size:11px;color:#6B7280;margin-top:3px">${fdate(i.data_inizio)}${i.fornitore?' · '+esc(i.fornitore):''}${i.zona?' · '+esc(i.zona):''}</div>
-        </div></div>`;}).join('')}
-    </div>
-    <div class="card" style="border-top:4px solid #EF4444">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="lbl" style="margin:0">⚠️ SEGNALAZIONI ATTIVE (${segAttive.length})</div><div style="font-size:12px;color:#6B7280">${sAperte.length} aperte · ${sGest.length} in gestione</div></div>
-      ${segAttive.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessuna segnalazione attiva</p>':segAttive.map(s=>{const cat=gc(s.categoria);const dd=Math.abs(Math.round((new Date(TODAY+'T00:00:00')-new Date(s.data+'T00:00:00'))/864e5));return `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F3F4F6">
-        <div style="width:32px;height:32px;border-radius:8px;background:${s.stato==='aperta'?'#FEE2E2':'#FEF3C7'};display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">⚠️</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:14px;font-weight:600;margin-bottom:3px">${esc(s.titolo)}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badgeSeg(s.stato)} ${pbadge(s.priorita)} <span style="font-size:10px;color:#6B7280">${dd}gg fa</span></div>
-          <div style="font-size:11px;color:#6B7280;margin-top:3px">${cat.e} ${cat.l}${s.zona?' · '+esc(s.zona):''}</div>
-        </div></div>`;}).join('')}
+  <div class="card" style="margin-bottom:14px;padding:16px"><div class="lbl" style="margin-bottom:10px">FORNITORI / CATEGORIE <span style="font-size:11px;font-weight:400;color:#9CA3AF">— trascina per riordinare</span></div>
+    <div class="cg" style="gap:8px">
+      ${evCard}
+      ${catCards}
+      <button class="cab" id="addCat" style="min-width:80px;max-width:100px;padding:10px 6px"><div style="font-size:20px">＋</div><span style="font-size:9px;font-weight:600">Aggiungi</span></button>
     </div>
   </div>
 
-  <div class="card" style="margin-bottom:18px"><div class="lbl" style="margin-bottom:12px">FORNITORI / CATEGORIE</div>
-    <div class="cg">
-      ${evCard}
-      ${catCards}
-      <button class="cab" id="addCat"><div style="font-size:22px">＋</div><span style="font-size:10px;font-weight:600">Aggiungi</span></button>
+  ${appOggi.length>0?`<div class="card" style="margin-bottom:14px;border-left:4px solid #14B8A6"><div class="lbl" style="margin-bottom:8px">🤝 APPUNTAMENTI DI OGGI (${appOggi.length})</div>${appOggi.map(a=>{const cat=a.categoria?gc(a.categoria):null;return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F3F4F6"><span style="font-size:15px">🤝</span><div style="flex:1"><div style="font-size:13px;font-weight:600">${esc(a.titolo)}</div><div style="font-size:12px;color:#6B7280">${a.ora?'🕐 '+ftime(a.ora):''}${a.con_chi?' · '+esc(a.con_chi):''}${cat?' · '+cat.e+' '+cat.l:''}</div></div></div>`;}).join('')}</div>`:''}
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px">
+    <div class="card" style="border-top:4px solid #0EA5E9;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.arr').textContent=this.nextElementSibling.style.display==='none'?'▶':'▼'"><div class="lbl" style="margin:0">🔧 INTERVENTI ATTIVI (${intAttivi.length})</div><div><span style="font-size:11px;color:#6B7280">${iCorso.length} corso · ${iPian.length} pian.</span> <span class="arr">▼</span></div></div>
+      <div>${intAttivi.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessun intervento attivo</p>':intAttivi.map(i=>{const cat=gc(i.categoria);return `<div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #F3F4F6">
+        <div style="width:26px;height:26px;border-radius:7px;background:${cat.c}18;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">${cat.e}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600">${esc(i.titolo)}</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:2px">${badge(i.stato)} ${pbadge(i.priorita)}</div>
+          <div style="font-size:11px;color:#6B7280;margin-top:2px">${fdate(i.data_inizio)}${i.fornitore?' · '+esc(i.fornitore):''}</div>
+        </div></div>`;}).join('')}</div>
+    </div>
+    <div class="card" style="border-top:4px solid #EF4444;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';this.querySelector('.arr').textContent=this.nextElementSibling.style.display==='none'?'▶':'▼'"><div class="lbl" style="margin:0">⚠️ SEGNALAZIONI ATTIVE (${segAttive.length})</div><div><span style="font-size:11px;color:#6B7280">${sAperte.length} aperte · ${sGest.length} gest.</span> <span class="arr">▼</span></div></div>
+      <div>${segAttive.length===0?'<p style="color:#9CA3AF;font-size:13px">Nessuna segnalazione</p>':segAttive.map(s=>{const cat=gc(s.categoria);const dd=Math.abs(Math.round((new Date(TODAY+'T00:00:00')-new Date(s.data+'T00:00:00'))/864e5));return `<div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #F3F4F6">
+        <div style="width:26px;height:26px;border-radius:7px;background:${s.stato==='aperta'?'#FEE2E2':'#FEF3C7'};display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">⚠️</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600">${esc(s.titolo)}</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:2px">${badgeSeg(s.stato)} ${pbadge(s.priorita)} <span style="font-size:10px;color:#6B7280">${dd}gg</span></div>
+          <div style="font-size:11px;color:#6B7280;margin-top:2px">${cat.e} ${cat.l}${s.zona?' · '+esc(s.zona):''}</div>
+        </div></div>`;}).join('')}</div>
     </div>
   </div>`;
 }
