@@ -491,22 +491,20 @@ function rDash(){
   return `<div class="ph"><div><h1>Dashboard</h1><div class="sub">${ds}</div></div></div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
     <div class="sc" data-stat="in_corso" style="border-left-color:#0EA5E9;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-      <div style="font-size:28px;font-weight:700;color:#0EA5E9">${iCorso.length}</div>
-      <div style="font-size:13px;color:#6B7280;margin-top:3px">🔧 In corso</div>
-      ${sGest.length>0?`<div style="font-size:11px;color:#F59E0B;margin-top:4px;font-weight:600">+ ${sGest.length} segn. in gestione</div>`:''}
+      <div style="font-size:28px;font-weight:700;color:#0EA5E9">${iCorso.length+sGest.length}</div>
+      <div style="font-size:14px;color:#374151;margin-top:4px;font-weight:600">In corso / In gestione</div>
     </div>
     <div class="sc" data-stat="pianificati" style="border-left-color:#6366F1;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
       <div style="font-size:28px;font-weight:700;color:#6366F1">${iPian.length}</div>
-      <div style="font-size:13px;color:#6B7280;margin-top:3px">📋 Pianificati</div>
+      <div style="font-size:14px;color:#374151;margin-top:4px;font-weight:600">Pianificati</div>
     </div>
     <div class="sc" data-stat="seg_aperte" style="border-left-color:#EF4444;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-      <div style="font-size:28px;font-weight:700;color:#EF4444">${sAperte.length+sGest.length}</div>
-      <div style="font-size:13px;color:#6B7280;margin-top:3px">⚠️ Segnalazioni attive</div>
-      ${sAperte.length>0?`<div style="font-size:11px;color:#EF4444;margin-top:4px;font-weight:600">${sAperte.length} aperte · ${sGest.length} in gestione</div>`:''}
+      <div style="font-size:28px;font-weight:700;color:#EF4444">${sAperte.length}</div>
+      <div style="font-size:14px;color:#374151;margin-top:4px;font-weight:600">Segnalazioni aperte</div>
     </div>
     <div class="sc" data-stat="completati" style="border-left-color:#10B981;cursor:pointer;transition:transform .1s" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
       <div style="font-size:28px;font-weight:700;color:#10B981">${iComp.length+sRisolte.length}</div>
-      <div style="font-size:13px;color:#6B7280;margin-top:3px">✅ Completati</div>
+      <div style="font-size:14px;color:#374151;margin-top:4px;font-weight:600">Completati / Risolte</div>
     </div>
   </div>
 
